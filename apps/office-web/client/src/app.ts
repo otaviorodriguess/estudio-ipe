@@ -19,7 +19,9 @@ export function start(): void {
 
   const params = new URLSearchParams(location.search);
   const store = new OfficeStore({ mock: params.has('mock') });
-  const world = createWorld(document.getElementById('world') as HTMLCanvasElement, store);
+  const canvas = document.getElementById('world') as HTMLCanvasElement;
+  canvas.dataset.plan = 'fixed';
+  const world = createWorld(canvas, store);
   createUI(document.getElementById('ui') as HTMLElement, store, world);
   store.connect();
 

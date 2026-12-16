@@ -40,6 +40,7 @@ import { AttentionQueue } from './attention';
 import { IntegrationsCenter } from './integrations';
 import { WorkflowTemplates } from './workflow-templates';
 import { WorkCenter } from './work-center';
+import { Studio } from './studio';
 import { tr } from '../../../shared/i18n';
 
 /** Relógio dos tempos relativos ("há 5 s"). */
@@ -73,6 +74,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   let help: HelpDialog;
   let area: FreeArea;
   let timelapse: TimelapsePlayer;
+  let studio: Studio;
   /** A seleção em curso partiu da UI (lista, feed, aviso...), não de um clique no canvas. */
   let uiSelecting = false;
 
@@ -222,6 +224,19 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   const tip = new HoverTip(ctx);
   const splash = new Splash(ctx);
   timelapse = new TimelapsePlayer(ctx);
+  studio = new Studio(ctx, storage, {
+    attention: b => attention.open(b),
+    count: () => attention.count,
+    settings: b => settings.toggle(b),
+    integrations: b => integrations.open(b),
+    project: b => workCenter.openDialog(b),
+    history: () => history.toggle(),
+    stats: () => day.toggle(),
+  });
+  ctx.draftTask = agent => {
+    ctx.select(null);
+    studio.board.edit(undefined, agent);
+  };
   const scrim = h('div', { class: 'ui-scrim', attrs: { 'aria-hidden': 'true' }, on: { click: () => ctx.togglePanel('sidebar', false) } });
 
   root.classList.add('ui-root');
@@ -233,11 +248,13 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     drawer: selection !== null && !drawer.floating,
     narrow: ctx.isNarrow(),
   }));
+  root.append(studio.el, studio.detail, studio.board.modal);
   drawer.onLayoutChange = () => applyLayout();
 
   const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, history, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, attention, integrations, templates, workCenter, updateToaster];
 
   // ---------------------------------------------------------------- renderização agrupada por quadro
+  components.push(studio);
   let rafId = 0;
   let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -282,6 +299,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     invalidate();
   });
   store.on('connection', () => invalidate());
+  store.on('feed', () => invalidate());
   world.onSelect((sel) => {
     const prev = selection;
     selection = sel;
@@ -315,6 +333,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   addEventListener('keydown', (e) => onKey(e));
 
   function onKey(e: KeyboardEvent): void {
+    if (studio.detail.open || studio.board.modal.open) return;
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
       if (help.isOpen || settings.isOpen || history.isOpen || attention.isOpen || integrations.isOpen || templates.isOpen || workCenter.isOpen) return; // diálogos/popovers tratam o próprio Esc
@@ -335,17 +354,11 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     switch (e.key) {
       case '/':
         e.preventDefault();
-        ctx.focusSearch();
+        studio.focusSearch();
         break;
       case '?':
         e.preventDefault();
         help.open();
-        break;
-      case 'f':
-      case 'F':
-        e.preventDefault();
-        if (selection?.type === 'agent') drawer.toggleFollow();
-        else ctx.announce(tr('Selecione um agente para seguir.'));
         break;
       case 't':
       case 'T':
@@ -367,11 +380,6 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
         else ctx.announce(tr('Nenhum pedido de permissão ou pergunta para responder agora.'));
         break;
       }
-      case 'o':
-      case 'O':
-        e.preventDefault();
-        ctx.camera('overview');
-        break;
       case 'm':
       case 'M':
         e.preventDefault();
@@ -379,11 +387,11 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
         break;
       case '[':
         e.preventDefault();
-        ctx.togglePanel('sidebar');
+        studio.focusAgents();
         break;
       case ']':
         e.preventDefault();
-        ctx.togglePanel('feed');
+        studio.focusSearch();
         break;
     }
   }
@@ -403,6 +411,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   }
 
   // ---------------------------------------------------------------- início
+  root.classList.add('ip-open');
   world.setOptions(worldOptionsFrom(prefs, true));
   applyLayout();
   renderAll();

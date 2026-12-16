@@ -7,7 +7,8 @@ import { DEFAULT_WORLD_OPTIONS, seasonalThemeFor, type Selection, type SocialEve
 import { loadWorldAssets, type WorldAssets } from './assets';
 import { Camera, overviewFrame } from './camera';
 import { createDebug, type WorldDebug } from './debug';
-import { BUILDING_H, COL_W } from './constants';
+import { BUILDING_H, COL_W, NORTH_Y } from './constants';
+import { ELEVATOR_CX } from './layout/core';
 import { inRect } from './layout/geometry';
 import { attachInput, type Hit } from './input';
 import { rebaseSnapshot } from './playback';
@@ -24,13 +25,20 @@ const art: ArtModule = artModule;
 export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): WorldApi & { debug: WorldDebug } {
   let options: WorldOptions = { ...DEFAULT_WORLD_OPTIONS };
   const camera = new Camera();
+  const fixed = canvas.dataset?.plan === 'fixed';
+  let dirty = true;
   // Simulação e desenho são recriados quando o timelapse entra, pula ou sai (rebuild).
   let sim = new Sim(art, () => options);
   let renderer = new Renderer(canvas, art, sim, camera);
-  let overlay = new Overlay(renderer.ctx, sim, renderer, camera);
+  let floorSign: Renderer['floorSign'];
+  const completionTime = (id: string) => store.codexCompletion(id)?.receivedAt;
+  let overlay = new Overlay(renderer.ctx, sim, renderer, camera, completionTime);
   let assets: WorldAssets | null = null;
   /** Timelapse ligado: relógio próprio do mundo (`worldNow`), acelerado pelo fator de animação. */
   let playback: WorldPlayback | null = null;
+  let includesRoom: ((id: string) => boolean) | null = null;
+  let showRoof = false;
+  let openElevator: (() => void) | undefined;
   let worldNow = 0;
   const selectCbs = new Set<(s: Selection) => void>();
   const hoverCbs = new Set<(id: string | null) => void>();
@@ -52,6 +60,7 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
   // ------------------------------------------------------------------ tamanho/DPR
 
   const resize = () => {
+    dirty = true;
     const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
@@ -106,6 +115,7 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
   const sameSelection = (a: Selection, b: Selection) => a === b || (!!a && !!b && a.type === b.type && a.id === b.id);
 
   const setSelection = (sel: Selection, focus = false) => {
+    dirty = true;
     const same = sameSelection(sel, selection);
     selection = sel;
     // com "seguir selecionado" ligado, a câmera acompanha o agente escolhido (ou para de seguir)
@@ -118,6 +128,7 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
   };
 
   const focusAgent = (id: string, opts: { follow?: boolean } = {}) => {
+    if (fixed) return;
     const ch = sim.chars.get(id);
     if (!ch) return;
     userMoved = true;
@@ -128,6 +139,7 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
   };
 
   const focusRoom = (id: string) => {
+    if (fixed) return;
     const room = sim.rooms.get(id);
     if (!room) return;
     userMoved = true;
@@ -163,6 +175,8 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
     if (best) return { type: 'agent', id: best };
     const tx = Math.floor(w.x / TILE);
     const ty = Math.floor(w.y / TILE);
+    if (openElevator && !playback && !showRoof && ty >= NORTH_Y && ty <= NORTH_Y + 2
+      && ELEVATOR_CX.some((x) => Math.abs(w.x / TILE - x) < 1)) return { type: 'elevator' };
     for (const room of sim.rooms.values()) if (room.present && !room.ghost && inRect(room.layout.rect, tx, ty)) return { type: 'room', id: room.id };
     return null;
   };
@@ -176,7 +190,10 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
 
   const detachInput = attachInput(canvas, camera, {
     pick,
-    click: (hit) => setSelection(hit),
+    click: (hit) => {
+      if (hit?.type === 'elevator') openElevator?.();
+      else setSelection(hit);
+    },
     doubleClick: (hit) => {
       if (hit?.type === 'agent') {
         setSelection(hit);
@@ -204,7 +221,13 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
     try {
       // No timelapse, os horários do snapshot vão para o relógio do mundo (world/playback.ts).
       if (playback) sim.applySnapshot(rebaseSnapshot(snap, worldNow - snap.serverTime), worldNow);
-      else sim.applySnapshot(snap, Date.now());
+      else {
+        const filter = includesRoom;
+        const floor = filter ? { ...snap, rooms: snap.rooms.filter((room) => filter(room.id)), agents: snap.agents.filter((agent) => filter(agent.roomId)) } : snap;
+        sim.applySnapshot(floor, Date.now());
+        if (fixed) sim.fastForward(Date.now());
+      }
+      dirty = true;
     } catch (err) {
       console.error('[mundo] snapshot inválido ignorado', err);
     }
@@ -216,10 +239,14 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
     if (!a) return;
     assets = a;
     renderer.setAssets(a);
+    dirty = true;
   });
 
   // medições de texto em cache: refaz quando alguma fonte termina de carregar
-  if (document.fonts) document.fonts.addEventListener?.('loadingdone', () => overlay.resetCaches(), { signal: abort.signal });
+  if (document.fonts) document.fonts.addEventListener?.('loadingdone', () => {
+    overlay.resetCaches();
+    dirty = true;
+  }, { signal: abort.signal });
 
   // ------------------------------------------------------------------ laço
 
@@ -236,7 +263,9 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
     try {
       const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
       if (canvas.clientWidth !== camera.viewW || canvas.clientHeight !== camera.viewH || dpr !== camera.dpr) resize();
-      sim.update(dt, now);
+      if (fixed && !playback && !dirty) return;
+      dirty = false;
+      if (!fixed || playback) sim.update(dt, now);
       // partidas e apostas resolvidas: para o feed (as do timelapse são encenação do passado: ficam fora)
       const events = sim.social.events;
       if (events.length) {
@@ -244,19 +273,31 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
         events.length = 0;
       }
       renderer.sync(seasonalThemeFor(options.theme, new Date(now), options), options.mapTheme ?? 'v1');
-      if (sim.building.cols !== lastCols) {
+      if (fixed) {
+        const b = buildingRect();
+        camera.stop();
+        camera.follow = null;
+        camera.zoom = Math.min(Math.max(1,camera.viewW - 24) / b.w, Math.max(1,camera.viewH - 38) / b.h);
+        camera.x = b.w / 2;
+        camera.y = b.h / 2 - 7 / camera.zoom;
+      } else if (sim.building.cols !== lastCols) {
         lastCols = sim.building.cols;
         updateBounds();
-        if (!framed && sim.initialized) {
+        if (!framed && sim.initialized && !selection) {
           overview(false);
           framed = true;
         } else if (!userMoved) overview(true);
       }
       const followCh = camera.follow ? sim.chars.get(camera.follow) : undefined;
       if (camera.follow && !followCh) camera.follow = null;
-      camera.update(real, followCh ? camera.centerFor(followCh.x, followCh.y - 12, camera.zoom) : null, realDt);
-      renderer.frame(now, dt, options, { agent: selection?.type === 'agent' ? selection.id : null, room: selection?.type === 'room' ? selection.id : null, hover });
-      overlay.draw(now, options, { agent: selection?.type === 'agent' ? selection.id : null, room: selection?.type === 'room' ? selection.id : null, hover });
+      if (!fixed) camera.update(real, followCh ? camera.centerFor(followCh.x, followCh.y - 12, camera.zoom) : null, realDt);
+      if (showRoof && !playback) renderer.rooftop();
+      else {
+        const selected = { agent: selection?.type === 'agent' ? selection.id : null, room: selection?.type === 'room' ? selection.id : null, hover };
+        const view = fixed && !playback ? { ...options, bubbles: 'none' as const } : options;
+        renderer.frame(now, fixed && !playback ? 0 : dt, view, selected);
+        overlay.draw(now, view, selected);
+      }
       renderer.pruneHeads();
       // No timelapse o mundo fica mudo: o teclado e o elevador em alta velocidade só fariam barulho.
       if (soundCbs.size && !playback) cues.update(now, (c) => soundCbs.forEach((cb) => cb(c)));
@@ -322,12 +363,13 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
     sim.social.wallets.save(Date.now());
     sim = new Sim(art, () => options, playback ? null : undefined);
     renderer = new Renderer(canvas, art, sim, camera);
+    renderer.floorSign = playback ? undefined : floorSign;
     if (assets) renderer.setAssets(assets);
     if (playback) {
       const p = playback;
       renderer.clock = () => p.clock();
     }
-    overlay = new Overlay(renderer.ctx, sim, renderer, camera);
+    overlay = new Overlay(renderer.ctx, sim, renderer, camera, completionTime);
     debug = createDebug(sim, renderer, camera, markMoved);
     cues = new SoundCues(sim, camera);
     lastCols = -1;
@@ -362,12 +404,24 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
     },
     getOptions: () => ({ ...options }),
     setOptions: (o) => {
+      dirty = true;
       const mapThemeChanged = o.mapTheme !== undefined && o.mapTheme !== options.mapTheme;
       options = { ...options, ...o };
       if (mapThemeChanged) sim.setMapTheme();
       if (o.followSelected !== undefined) camera.follow = o.followSelected && selection?.type === 'agent' ? selection.id : null;
     },
+    setRoomFilter: (filter, roof = false, sign) => {
+      includesRoom = filter;
+      showRoof = roof;
+      floorSign = sign;
+      if (playback) return;
+      rebuild();
+      onSnapshot();
+      updateBounds();
+    },
+    onElevator: (open) => { openElevator = open; },
     setViewInsets: (ins) => {
+      if (fixed) return;
       const v = (n: number | undefined, cur: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, n) : cur);
       const cur = camera.insets;
       camera.insets = { top: v(ins.top, cur.top), right: v(ins.right, cur.right), bottom: v(ins.bottom, cur.bottom), left: v(ins.left, cur.left) };
@@ -379,7 +433,9 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore): Worl
       if (!h || !h.visible) return null;
       const p = camera.worldToScreen(h.x, h.y - 2);
       if (p.x < 0 || p.y < 0 || p.x > camera.viewW || p.y > camera.viewH) return null;
-      return p;
+      if (!fixed) return p;
+      const rect = canvas.getBoundingClientRect();
+      return { x: p.x + rect.left, y: p.y + rect.top };
     },
     social: (id) => sim.social.info(id),
     onRoomContextMenu: (cb) => {

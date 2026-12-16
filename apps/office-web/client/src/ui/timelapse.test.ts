@@ -23,7 +23,13 @@ vi.mock('./toasts');
 vi.mock('./version');
 vi.mock('./update');
 vi.mock('./viewport');
+vi.mock('./studio', () => ({ Studio: class {
+  board = { modal: { open: false } };
+  detail = { open: false };
+  render() {}
+} }));
 vi.mock('./topbar', () => ({ TopBar: class {
+  el = { querySelector: () => null };
   panelGroup = { prepend() {} };
   addPanelButton() {}
   render() {}
@@ -43,6 +49,8 @@ class ElementStub extends EventTarget {
   replaceChildren(...children: ElementStub[]): void { this.children = children; }
   setAttribute(name: string, value: string): void { this.attrs.set(name, value); }
   getAttribute(name: string): string | null { return this.attrs.get(name) ?? null; }
+  hasAttribute(name: string): boolean { return this.attrs.has(name); }
+  removeAttribute(name: string): void { this.attrs.delete(name); }
   getContext(): null { return null; }
 }
 

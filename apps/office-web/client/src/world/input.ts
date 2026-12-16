@@ -1,7 +1,7 @@
 // Entrada: arrastar (mouse/toque), roda/pinça (zoom no cursor), clique/duplo clique e teclado.
 import type { Camera } from './camera';
 
-export type Hit = { type: 'agent'; id: string } | { type: 'room'; id: string } | null;
+export type Hit = { type: 'agent'; id: string } | { type: 'room'; id: string } | { type: 'elevator' } | null;
 
 export interface InputHandlers {
   pick(sx: number, sy: number): Hit;
@@ -31,6 +31,20 @@ function modalOpen(target: HTMLElement | null): boolean {
 }
 
 export function attachInput(canvas: HTMLCanvasElement, camera: Camera, h: InputHandlers): () => void {
+  if (canvas.dataset?.plan === 'fixed') {
+    const pick = (event: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      return h.pick(event.clientX - rect.left, event.clientY - rect.top);
+    };
+    const click = (event: MouseEvent) => h.click(pick(event));
+    const move = (event: MouseEvent) => { canvas.style.cursor = pick(event) ? 'pointer' : 'default'; };
+    canvas.addEventListener('click', click);
+    canvas.addEventListener('mousemove', move);
+    return () => {
+      canvas.removeEventListener('click', click);
+      canvas.removeEventListener('mousemove', move);
+    };
+  }
   const pointers = new Map<number, { x: number; y: number }>();
   let downX = 0;
   let downY = 0;
