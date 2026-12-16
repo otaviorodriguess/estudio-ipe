@@ -1,5 +1,17 @@
 # CONTEXTO — AIOffice
 
+## State
+O painel Estúdio Ipê em apps/office-web/client/src/ui/studio.ts consome OfficeStore e reutiliza MessageComposer, pedidos, projetos e terminal. A planta fica dentro do painel. No modo fixo, todos os projetos compartilham o mesmo mapa, sem filtro de andar ou deslocamento da câmera. Os agentes ficam em suas posições e o desenho é renovado com os dados, a seleção e as dimensões. O replay é opcional. Esta edição web parte do commit 8e1be70 de IAPro-Community/AIOffice. O atualizador gerenciado continua vinculado às distribuições do projeto de origem.
+
+## Commands
+Use npm --prefix apps/office-web run build:client para reconstruir a interface local.
+
+## Constraints And Risks
+studio-board.ts e studio-tasks.ts mantêm um cartão por chave local (ipe:task: e ipe:demo:task:), sem sincronização entre dispositivos. O envio usa a API existente. Entrega e conclusão são independentes.
+
+## Next Context
+A interface nova está em português. Validar novas integrações em modo simulado antes de usar sessões reais.
+
 ## Identificação visual dos provedores
 - Claude, Codex, OMP (oh-my-pi) e OpenCode têm SVGs locais reutilizados em chips de conta, selos, filtros e referências do mapa. Assim, o painel identifica a ferramenta pelo logo e mantém a cor da borda para diferenciar contas.
 - O README da pasta dos assets registra a origem dos logos; o ícone upstream do OMP mantém sua licença MIT ao lado do arquivo.

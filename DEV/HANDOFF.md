@@ -1,5 +1,14 @@
 # HANDOFF — AIOffice
 
+## Snapshot
+Estúdio Ipê local em 16/12/2026. Painel único em http://127.0.0.1:4747/ com planta fixa, agentes, quadro e atividade. A fachada e a navegação por andares saíram do cliente ativo.
+
+## Latest Work
+Controle por sessão, fila de mensagens, quadro local e verificação em modo simulado. Próxima validação opcional com uma instrução autorizada para uma sessão real. O repositório público desta edição é [otaviorodriguess/estudio-ipe](https://github.com/otaviorodriguess/estudio-ipe), na branch main. O [README](../README.md) explica como usar o simulador e o servidor local. Os instaladores e as releases históricas abaixo pertencem ao AIOffice original.
+
+## Recent Entries
+Consultar [registro do trabalho](WORKLOG.md) e [histórico de outubro](LOGS/worklog-2026-10.md).
+
 ## Cotas de uso no companion Chrome — v2.4.7 publicada em 2026-10-28
 - O painel lateral exibe cotas individuais Claude Code e Codex, com janelas de sessão e semana, limites por modelo quando fornecidos, idade da leitura e previsão de renovação. Janelas renovadas mostram uso desconhecido.
 - O snapshot Native Messaging permite somente campos validados de contas e uso; caminhos, e-mails e credenciais ficam fora da extensão.

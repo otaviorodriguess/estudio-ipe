@@ -1,5 +1,21 @@
 # VERIFY — AIOffice
 
+## Latest Verification
+Estúdio Ipê em 16/12/2026. Conferência visual entre 375 e 1366 px, com mapa, seleção de agente, busca e erros, rascunho de mensagem e formulário pré-atribuído.
+
+## Commands
+Em apps/office-web, executar npm run typecheck, npm run build:client e npm test. Na raiz executar git diff --check.
+
+## Outcome
+Typecheck, build e diff passaram. Vitest aprovou 1.287 testes em 108 arquivos, incluindo sete novos testes de tarefas. Treze testes foram pulados. Vite avisou sobre chunks acima de 500 kB. Em ?mock=1 foram verificados persistência após recarga, sessão encerrada, reatribuição, fila, entrega, conclusão, reabertura e remoção do cartão de teste. Nenhuma instrução enviada a agentes reais. Após unificar a tela, typecheck e build passaram novamente e a suíte manteve o resultado. Conferência de 390 a 1440 px, com ficha de agente, formulário de tarefa, histórico e configurações dentro da janela. Sem erros no console ao final.
+
+## Distribuição do Estúdio Ipê em 16/12/2026
+
+- Na cópia limpa de 23fc594, com Node 24 e a opção ELECTRON_SKIP_BINARY_DOWNLOAD=1 para a verificação web, passaram npm ci, npm run build, a checagem de tipos web e as duas suítes. Foram 22 testes na raiz e 1.287 na suíte web, com 13 pulados na suíte web.
+- Em Vite com ?mock=1, conferidos o modelo Revisar, a prioridade alta, a gravação de rascunho e a sugestão Validação. Todas as capturas do README usam personagens e tarefas fictícios. As 13 referências locais do README foram conferidas com os arquivos e títulos versionados.
+- Publicação confirmada no GitHub em otaviorodriguess/estudio-ipe, branch main. O commit 9edff7e do README foi conferido pela API, incluindo a renderização do documento e os links internos de navegação.
+- O pacote desktop e suas atualizações não fizeram parte desta verificação.
+
 ## Release v2.4.7 — publicada em 2026-10-28
 
 | Verificação | Evidência |

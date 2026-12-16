@@ -1,5 +1,8 @@
 # DEV — Índice: AIOffice
 
+## Estúdio Ipê — 2026-12-16
+A tela única com planta fixa, agentes, tarefas e atividade está descrita em DEV/CONTEXT.md e DEV/SPECS/ACTIVE.md. Evidências e retomada em DEV/VERIFY.md e DEV/HANDOFF.md. O [guia de uso](../README.md) inclui capturas do simulador.
+
 Hierarquia de documentação operacional do projeto AIOffice.
 
 ## Ordem de Leitura Obrigatória

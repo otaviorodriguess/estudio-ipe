@@ -1,5 +1,23 @@
 # ESPECIFICAÇÃO ATIVA — AIOffice
 
+## Goal
+Permitir que o usuário oriente sessões e confira entregas a partir do Estúdio Ipê.
+
+## In Scope
+Painel responsivo, indicadores, atividade pesquisável, controles por agente e quadro de tarefas priorizadas.
+
+## Out Of Scope
+Automação de permissões, criação de executores e sincronização de cartões entre dispositivos.
+
+## Acceptance
+A tela única mostra a planta, os agentes, o quadro e a atividade ao mesmo tempo, sem fachada. No celular os blocos ficam empilhados. O usuário escolhe uma sessão, revisa e envia a instrução, acompanha o recibo e marca a conclusão manualmente.
+
+## Verification Plan
+Validar tipos, compilação, testes web, navegação responsiva e fluxo de entrega em modo simulado.
+
+## Status
+Concluído em 16/12/2026. A instalação a partir de uma cópia limpa e o fluxo do simulador foram verificados para distribuição do código-fonte. Evidências em DEV/VERIFY.md.
+
 ## Cotas do companion Chrome — versão v2.4.7
 - Status: v2.4.7 publicada como latest; implementação e verificações técnicas aprovadas. QA visual do painel no Chrome permanece pendente.
 - Comportamento: exibir contas detectadas com janelas de cinco horas, semana e limites por modelo quando fornecidos. Indicar atualização, renovação e dados antigos; janela renovada não pode ser apresentada como 0%.
