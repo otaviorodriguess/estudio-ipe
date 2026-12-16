@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { OfficeSnapshot } from '../../../shared/types';
+import type { ActivityKind, FeedItem, OfficeSnapshot } from '../../../shared/types';
+import { CODEX_COMPLETION_MS } from './codex-feedback';
 import { isQuickTunnelHost, mockOptionsFrom, OfficeStore, pageBuild, POLL_INTERVAL_MS, reconnectDelay, type EventSourceLike } from './store';
 
 /** EventSource falso: o teste dispara open/error e muda o readyState. */
@@ -330,6 +331,39 @@ const snap = (rev: number, build?: string): OfficeSnapshot => ({
   agents: [],
   accounts: [],
   meta: { demo: false, sources: [], startedAt: 1, version: '0.1.0', build },
+});
+
+it('sinaliza conclusões novas do Codex e ignora histórico, falhas e replay', () => {
+  const source = new FakeSource();
+  const store = new OfficeStore({ eventSource: () => source });
+  const now = Date.now();
+  const snapshot = {
+    ...snap(1), serverTime: now,
+    agents: [{ id: 'c', provider: 'codex' }, { id: 'a', provider: 'claude' }] as OfficeSnapshot['agents'],
+  };
+  const item = (id: string, at: number, agentId = 'c', kind: ActivityKind = 'done'): FeedItem => ({
+    id, agentId, roomId: 'r', roomName: 'Sala', agentName: 'Agente',
+    activity: { id, at, kind, text: 'Teste', icon: '·' },
+  });
+  store.connect();
+  source.open();
+  source.fire('snapshot', snapshot);
+  source.fire('feed', [item('old:done', now - 1), item('failure:err', now + 1, 'c', 'error'), item('failure:done', now + 1)]);
+  expect(store.codexCompletion('c')).toBeUndefined();
+  source.fire('snapshot', { ...snapshot, rev: 2, agents: snapshot.agents.slice(1) });
+  source.fire('feed', [item('claude:done', now + 1, 'a'), item('ok:done', now + 2)]);
+  expect(store.codexCompletion('a')).toBeUndefined();
+  const completion = store.codexCompletion('c');
+  expect(completion?.id).toBe('ok:done');
+  expect(store.finishingCodexAgents().map((agent) => agent.id)).toEqual(['c']);
+  source.fire('feed', [item('ok:done', now + 2)]);
+  expect(store.codexCompletion('c')).toBe(completion);
+  expect(store.codexCompletion('c', completion!.receivedAt + CODEX_COMPLETION_MS)).toBeUndefined();
+  store.pushReplay(snapshot);
+  source.fire('feed', [item('replay:done', now + 3)]);
+  store.stopReplay();
+  expect(store.codexCompletion('c')).toBeUndefined();
+  store.disconnect();
 });
 
 describe('detecção de versão nova', () => {

@@ -8,6 +8,7 @@ import type { AppearanceParts } from '../../../shared/appearance';
 import type { Activity, AgentDetail, AgentInfo, FeedItem, Notice, OfficeSnapshot, OutboxMessage, PermissionDecision, PermissionRequestInfo, RoomInfo } from '../../../shared/types';
 import { DemoSimulator } from '../../../shared/demo/simulator';
 import { tr } from '../../../shared/i18n';
+import { CODEX_COMPLETION_MS } from './codex-feedback';
 
 export type ConnectionState = 'connecting' | 'open' | 'closed' | 'mock';
 
@@ -113,6 +114,9 @@ export class OfficeStore {
   private listeners = new Map<keyof StoreEvents, Set<(value: any) => void>>();
   private agentIndex = new Map<string, AgentInfo>();
   private roomIndex = new Map<string, RoomInfo>();
+  private connectedSince: number | null = null;
+  private codexCompletions = new Map<string, { id: string; receivedAt: number; agent: AgentInfo }>();
+  private recentCodexAgents = new Map<string, { agent: AgentInfo; lastSeenAt: number }>();
   private source: EventSourceLike | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private pollController: AbortController | null = null;
@@ -401,12 +405,16 @@ export class OfficeStore {
   private setConnection(state: ConnectionState): void {
     if (this.connection === state) return;
     this.connection = state;
+    this.connectedSince = null;
+    this.codexCompletions.clear();
+    this.recentCodexAgents.clear();
     this.emit('connection', state);
   }
 
   private applySnapshot(snap: OfficeSnapshot): void {
     const cur = this.replay ? this.live?.snap : this.snapshot;
     if (cur && snap.rev < cur.rev && snap.meta.startedAt === cur.meta.startedAt) return;
+    this.connectedSince ??= snap.serverTime;
     if (this.replay) this.live = { snap, at: Date.now() };
     else this.setSnapshot(snap);
     this.checkBuild(snap.meta.build);
@@ -416,6 +424,16 @@ export class OfficeStore {
     this.snapshot = snap;
     this.agentIndex = new Map(snap.agents.map((a) => [a.id, a]));
     this.roomIndex = new Map(snap.rooms.map((r) => [r.id, r]));
+    if (!this.replay) {
+      // O snapshot que antecede o feed pode remover o agente que acabou de terminar.
+      const now = Date.now();
+      for (const [id, entry] of this.recentCodexAgents) {
+        if (now - entry.lastSeenAt > 5_000) this.recentCodexAgents.delete(id);
+      }
+      for (const agent of snap.agents) {
+        if (agent.provider === 'codex') this.recentCodexAgents.set(agent.id, { agent, lastSeenAt: now });
+      }
+    }
     this.emit('snapshot', snap);
   }
 
@@ -438,7 +456,43 @@ export class OfficeStore {
     const fresh = items.filter((f) => !known.has(f.id));
     if (!fresh.length) return;
     this.feed = [...this.feed, ...fresh].slice(-FEED_LIMIT);
+    this.trackCodexCompletions(fresh);
     this.emit('feed', fresh);
+  }
+
+  /** Retorna apenas conclusões recebidas ao vivo durante a animação. */
+  codexCompletion(agentId: string, now = Date.now()): { id: string; receivedAt: number } | undefined {
+    if (this.replay) return undefined;
+    const completion = this.codexCompletions.get(agentId);
+    if (!completion) return undefined;
+    if (now - completion.receivedAt < CODEX_COMPLETION_MS) return completion;
+    this.codexCompletions.delete(agentId);
+    return undefined;
+  }
+
+  /** Personagens mantidos na fachada brevemente mesmo após saírem do snapshot. */
+  finishingCodexAgents(): AgentInfo[] {
+    const agents: AgentInfo[] = [];
+    for (const [id, entry] of this.codexCompletions) {
+      if (this.codexCompletion(id)) agents.push(entry.agent);
+    }
+    return agents;
+  }
+
+  private trackCodexCompletions(fresh: FeedItem[]): void {
+    const since = this.connectedSince;
+    if (since === null || this.replay) return;
+    const now = Date.now();
+    for (const id of this.codexCompletions.keys()) this.codexCompletion(id, now);
+    const failed = new Set(this.feed.filter((item) => item.activity.kind === 'error').map((item) => item.activity.id));
+    for (const { agentId, activity } of fresh) {
+      if (activity.kind !== 'done' || activity.error || activity.at <= since) continue;
+      // Um fim de turno com erro pode conter tanto o evento de erro quanto o marcador de encerramento.
+      if (activity.id.endsWith(':done') && failed.has(activity.id.replace(/:done$/, ':err'))) continue;
+      const recent = this.recentCodexAgents.get(agentId);
+      if (!recent || now - recent.lastSeenAt > 5_000) continue;
+      this.codexCompletions.set(agentId, { id: activity.id, receivedAt: now, agent: recent.agent });
+    }
   }
 
   /** Lê o JSON de um evento SSE; mensagens corrompidas são ignoradas sem derrubar o stream. */

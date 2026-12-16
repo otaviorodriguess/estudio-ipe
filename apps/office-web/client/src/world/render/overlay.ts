@@ -16,6 +16,7 @@ import { drawFxBanner } from './github-fx';
 import type { HeadInfo, Renderer } from './renderer';
 import type { Provider } from '../../../../shared/types';
 import { tr } from '../../../../shared/i18n';
+import { CODEX_COMPLETION_MS, isCodexWorking } from '../../net/codex-feedback';
 
 // A Pixelify Sans tem o "C" maiúsculo quase fechado (lê-se "Oopa" em vez de "Copa") em qualquer
 // peso/tamanho usado no canvas; os textos do mundo usam a fonte do sistema, sempre legível.
@@ -244,12 +245,14 @@ export class Overlay {
   private ox = 0;
   private oy = 0;
   private zoom = 1;
+  private readonly reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
     private readonly sim: Sim,
     private readonly renderer: Renderer,
     private readonly camera: Camera,
+    private readonly completionTime: (id: string) => number | undefined = () => undefined,
   ) {}
 
   /** Descarta medições (ex.: depois que uma fonte carregou). */
@@ -356,13 +359,17 @@ export class Overlay {
     const items = this.items;
     items.length = 0;
     const heads = this.renderer.heads;
-    const showAll = opts.showNames && zoom >= 0.99;
+    const showAll = opts.showNames && (zoom >= 0.99 || (this.ctx.canvas?.dataset?.plan === 'fixed' && zoom >= 0.46));
     for (const ch of this.sim.chars.values()) {
       const head = heads.get(ch.id);
       if (!head || !head.visible) continue;
       const hx = this.sx(head.x);
       const hy = this.sy(head.y);
       if (hx < -120 || hx > vw + 120 || hy < -60 || hy > vh + 80) continue;
+      const completedAt = this.completionTime(ch.id);
+      if (completedAt !== undefined || isCodexWorking(ch.info)) {
+        this.drawCodexSignal(hx, hy, completedAt);
+      }
       const selected = sel.agent === ch.id;
       const hovered = sel.hover === ch.id;
       const labeled = selected || hovered || ch.mode === 'wait' || showAll;
@@ -406,6 +413,40 @@ export class Overlay {
     this.drawChats(now);
     this.drawFloaters(now);
     ctx.textBaseline = 'alphabetic';
+  }
+
+  private drawCodexSignal(hx: number, hy: number, completedAt: number | undefined): void {
+    const { ctx } = this;
+    const done = completedAt !== undefined;
+    const progress = done ? Math.min(1, Math.max(0, (Date.now() - completedAt) / CODEX_COMPLETION_MS)) : 0;
+    const animate = !this.reducedMotion?.matches;
+    const x = Math.round(hx + 7);
+    const y = Math.round(hy - 9 - (done && animate ? 5 * progress : 0));
+    ctx.save();
+    ctx.globalAlpha = done ? Math.min(1, (1 - progress) * 3) : 0.9;
+    ctx.fillStyle = done ? '#473b2a' : '#172c31';
+    ctx.strokeStyle = done ? '#f1cf85' : '#97cdbc';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x + 0.5, y + 0.5, 12, 11, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    if (done) {
+      ctx.moveTo(x + 3, y + 6);
+      ctx.lineTo(x + 5, y + 8);
+      ctx.lineTo(x + 10, y + 3);
+    } else {
+      ctx.moveTo(x + 5, y + 3);
+      ctx.lineTo(x + 3, y + 6);
+      ctx.lineTo(x + 5, y + 8);
+      ctx.moveTo(x + 8, y + 3);
+      ctx.lineTo(x + 10, y + 6);
+      ctx.lineTo(x + 8, y + 8);
+    }
+    ctx.stroke();
+    ctx.restore();
+    this.place(x, y, 13, 12);
   }
 
   /** Quem senta virado para a câmera atrás de uma mesa: a etiqueta nos pés cobriria a tela do colega. */
