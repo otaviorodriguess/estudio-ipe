@@ -118,6 +118,36 @@ function treeSprite(seed: number): PropSprite {
   return { canvas: c, ax: 18, ay: 45 };
 }
 
+function ipeSprite(seed: number): PropSprite {
+  const [canvas, ctx] = makeCanvas(52, 56);
+  const p = new Painter(ctx, 52, 56);
+  const rng = mulberry32(seed);
+  shadowEllipse(ctx, 26, 51, 19, 4, 0.25);
+
+  for (let y = 26; y <= 51; y++) {
+    for (let x = 23; x <= 28; x++) {
+      p.set(x, y, x < 25 ? '#a77a4b' : x < 28 ? '#775033' : '#523727');
+    }
+  }
+  for (let step = 0; step < 12; step++) {
+    p.set(24 - step, 39 - step, '#775033');
+    p.set(25 - step, 39 - step, '#a77a4b');
+    p.set(27 + step, 37 - step, '#775033');
+    p.set(28 + step, 37 - step, '#a77a4b');
+  }
+
+  const tones = ['#ad6e24', '#d59531', '#f1c352', '#ffe095'];
+  for (const [x, y, radius] of [[14, 23, 11], [38, 21, 11], [24, 13, 12], [32, 28, 10], [19, 26, 9]]) {
+    canopy(p, rng, x, y, radius, tones, '#855421');
+  }
+  for (const [x, y] of [[9, 47], [15, 52], [19, 47], [33, 49], [38, 52], [42, 46]]) {
+    p.set(x, y, '#db9d39');
+    p.set(x + 1, y, '#f1c352');
+  }
+  p.flush();
+  return { canvas, ax: 26, ay: 51 };
+}
+
 function pineSprite(seed: number): PropSprite {
   const rng = mulberry32(seed);
   const [c, ctx] = makeCanvas(28, 48);
@@ -328,6 +358,9 @@ export function propSprite(prop: ExteriorProp): PropSprite {
   switch (prop.kind) {
     case 'tree':
       s = treeSprite(prop.seed % 7);
+      break;
+    case 'ipe':
+      s = ipeSprite(prop.seed % 7);
       break;
     case 'pine':
       s = pineSprite(prop.seed % 7);

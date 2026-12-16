@@ -90,6 +90,9 @@ export function layoutExterior(cols: number, mapTheme: MapThemeId = 'v1'): Exter
     }
   }
   props.push({ kind: 'bench', x: px(-4), y: px(CORRIDOR_Y + 3) + 6, seed: 1 });
+  // Ipês floridos ladeiam o edifício, fora dos caminhos de acesso.
+  props.push({ kind: 'ipe', x: px(-5), y: px(CORRIDOR_Y + 6), seed: 4 });
+  props.push({ kind: 'ipe', x: px(w + 2), y: px(south) - 4, seed: 6 });
   // totem com a marca na entrada principal (oeste)
   props.push({ kind: 'totem', x: px(-3) + 6, y: px(CORRIDOR_Y + 1), seed: 2 });
 

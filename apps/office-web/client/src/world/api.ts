@@ -32,6 +32,7 @@ export interface WorldOptions {
 /** Cenário que o renderer desenha no escritório. */
 export type SeasonalTheme =
   | 'none'
+  | 'ipe'
   | 'christmas'
   | 'halloween'
   | 'garden'
@@ -170,6 +171,9 @@ export interface WorldApi {
   zoomBy(factor: number): void;
   getOptions(): WorldOptions;
   setOptions(o: Partial<WorldOptions>): void;
+  /** Restringe o mapa ao andar visitado. O store e a reprodução histórica continuam completos. */
+  setRoomFilter?(includesRoom: (id: string) => boolean, showRoof?: boolean, floorSign?: import('../art/ipe-palette').IpeFloorSign): void;
+  onElevator?(open: () => void): void;
   /** Posição na tela (CSS px, relativo à viewport) logo acima da cabeça do personagem, ou null se não visível. */
   screenPositionOf(agentId: string): { x: number; y: number } | null;
   /**

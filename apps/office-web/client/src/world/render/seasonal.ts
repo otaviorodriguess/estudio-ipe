@@ -1,5 +1,6 @@
 import type { CharacterFrameRequest, FurnitureKind, Sprite, WallStyle } from '../../art/api';
 import { mix } from '../../art/core/color';
+import { IPE } from '../../art/ipe-palette';
 import { hash32 } from '../../../../shared/hash';
 import { renderSeasonalProp, type SeasonalProp } from '../../art/seasonal';
 import type { SeasonalTheme } from '../api';
@@ -30,6 +31,7 @@ interface ScenePalette {
 type DecoratedTheme = Exclude<SeasonalTheme, 'none'>;
 
 const SCENE_PALETTES: Record<DecoratedTheme, ScenePalette> = {
+  ipe: { wall: IPE.timberWall, trim: IPE.structure, rug: IPE.technicalWall, light: IPE.amber, leaf: '#789258' },
   christmas: { wall: '#ffe3b4', trim: '#4e7756', rug: '#a93649', light: '#ffd58b', leaf: '#347653' },
   halloween: { wall: '#bc97d1', trim: '#725486', rug: '#60416f', light: '#d8a5ed', leaf: '#584068' },
   garden: { wall: '#d4e7c4', trim: '#4f7951', rug: '#557b53', light: '#f2d080', leaf: '#4e8a5b' },
@@ -55,6 +57,7 @@ export function seasonalFurniture(theme: SeasonalTheme, kind: FurnitureKind, are
   if (kind === 'plant_tall') {
     const first = area.furniture.find((f) => f.kind === 'plant_tall');
     if (!first || hash32(first.id) !== seed) return null;
+    if (theme === 'ipe') return prop('ipe-bouquet');
     if (theme === 'christmas') return prop('tree');
     if (theme === 'halloween') return prop(seed % 3 === 0 ? 'ghost' : 'pumpkin');
     if (theme === 'garden') return prop('flower');
@@ -64,6 +67,7 @@ export function seasonalFurniture(theme: SeasonalTheme, kind: FurnitureKind, are
     return null;
   }
   if (kind === 'plant_small') {
+    if (theme === 'ipe') return prop('ipe-bouquet');
     if (theme === 'christmas') return prop('gift');
     if (theme === 'halloween') return prop('pumpkin');
     if (theme === 'garden') return prop('flower');
@@ -75,10 +79,15 @@ export function seasonalFurniture(theme: SeasonalTheme, kind: FurnitureKind, are
 }
 
 export function seasonalRugColor(theme: SeasonalTheme, original: string): string {
+  if (theme === 'ipe') return mix(SCENE_PALETTES.ipe.rug, original, 0.22);
   return theme === 'none' ? original : SCENE_PALETTES[theme].rug;
 }
 
-export function seasonalWallStyle(theme: SeasonalTheme, original: WallStyle): WallStyle {
+export function seasonalWallStyle(theme: SeasonalTheme, original: WallStyle, warm = false): WallStyle {
+  if (theme === 'ipe') {
+    if (original.pattern === 'glass') return { ...original, base: IPE.glass, trim: IPE.steel };
+    return { ...original, base: warm ? mix(original.base, IPE.timberWall, 0.65) : mix(original.base, IPE.technicalWall, 0.68), trim: IPE.structure };
+  }
   if (theme === 'none' || original.pattern === 'glass') return original;
   const palette = SCENE_PALETTES[theme];
   return { ...original, base: mix(original.base, palette.wall, 0.18), trim: palette.trim };
@@ -96,7 +105,13 @@ export function decorateSeasonalRug(ctx: CanvasRenderingContext2D, theme: Season
   ctx.fillRect(x + 4, y + h - 5, w - 8, 1);
   for (let cx = x + 14; cx < x + w - 10; cx += 28) {
     const cy = Math.round(y + h / 2);
-    if (theme === 'christmas') {
+    if (theme === 'ipe') {
+      ctx.fillRect(cx - 3, cy - 1, 7, 3);
+      ctx.fillRect(cx - 1, cy - 3, 3, 7);
+      ctx.fillStyle = '#ac6f37';
+      ctx.fillRect(cx, cy, 1, 1);
+      ctx.fillStyle = palette.light;
+    } else if (theme === 'christmas') {
       ctx.fillRect(cx - 4, cy, 9, 1);
       ctx.fillRect(cx, cy - 4, 1, 9);
       for (const d of [-2, 2]) {
@@ -184,6 +199,18 @@ export function decorateSeasonalWall(ctx: CanvasRenderingContext2D, theme: Seaso
   ctx.save();
   const x0 = Math.round(wall.x + 3), end = Math.floor(wall.x + wall.w - 3), y = Math.round(wall.y + 5);
   const palette = SCENE_PALETTES[theme];
+  if (theme === 'ipe') {
+    ctx.fillStyle = palette.trim;
+    for (let x = x0 + 8; x < end - 16; x += 42) {
+      if (wall.doorways?.some((door) => x + 16 >= door.x && x < door.x + door.w)) continue;
+      ctx.fillRect(x - 1, y, 18, 4);
+      ctx.fillStyle = palette.light;
+      ctx.fillRect(x, y + 1, 16, 1);
+      ctx.fillStyle = palette.trim;
+    }
+    ctx.restore();
+    return;
+  }
   if (theme === 'garden') {
     for (let x = x0; x < end; x += 12) {
       if (wall.doorways?.some((d) => x >= d.x - 1 && x < d.x + d.w + 1)) continue;
@@ -327,7 +354,7 @@ export function decorateSeasonalWall(ctx: CanvasRenderingContext2D, theme: Seaso
 
 /** Guirlandas nas molduras dos elevadores (sem cobrir a porta animada). */
 export function decorateElevator(ctx: CanvasRenderingContext2D, theme: SeasonalTheme, x: number, y: number): void {
-  if (theme === 'none') return;
+  if (theme === 'none' || theme === 'ipe') return;
   const sprite = theme === 'christmas' ? prop('wreath')
     : theme === 'halloween' ? prop('bat')
       : theme === 'garden' ? prop('flower')

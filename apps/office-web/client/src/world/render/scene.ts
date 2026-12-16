@@ -7,6 +7,7 @@ import type { RoomState } from '../sim/room-state';
 import type { WallArtAsset, WorldAssets } from '../assets';
 import type { SeasonalTheme } from '../api';
 import { decorateSeasonalRug, decorateSeasonalWall, seasonalRugColor, seasonalWallStyle } from './seasonal';
+import { IPE } from '../../art/ipe-palette';
 
 /** Margem acima da área no cache de paredes (itens que passam do topo da face). */
 export const WALL_MARGIN = 16;
@@ -226,6 +227,10 @@ export function buildAreaVis(art: ArtModule, layout: AreaLayout, room: RoomState
     }
   }
   if (layout.floorTint) tintFloor(fctx, px, layout.floorTint, mapTheme === 'v2' ? 0.32 : 0.1);
+  const warm = layout.kind === 'reception' || layout.kind === 'cafe' || layout.kind === 'lounge';
+  if (theme === 'ipe') {
+    tintFloor(fctx, px, warm ? IPE.timberFloor : IPE.stoneFloor, warm ? 0.44 : 0.70);
+  }
   for (const rug of layout.rugs) {
     const color = seasonalRugColor(theme, rug.color);
     try {
@@ -241,7 +246,7 @@ export function buildAreaVis(art: ArtModule, layout: AreaLayout, room: RoomState
   const [walls, wctx] = makeCanvas(px.w, px.h + WALL_MARGIN);
   wctx.translate(-px.x, -px.y + WALL_MARGIN);
   const order = { face: 0, south: 1, cap: 2 } as const;
-  for (const w of [...layout.walls].sort((a, b) => order[a.kind] - order[b.kind])) drawWallSegment(art, wctx, { ...w, style: seasonalWallStyle(theme, w.style) });
+  for (const w of [...layout.walls].sort((a, b) => order[a.kind] - order[b.kind])) drawWallSegment(art, wctx, { ...w, style: seasonalWallStyle(theme, w.style, warm) });
   for (const w of layout.walls) decorateSeasonalWall(wctx, theme, w);
 
   const wallItems: WallVis[] = [];

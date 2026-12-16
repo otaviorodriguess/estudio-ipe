@@ -54,7 +54,7 @@ describe('preferências', () => {
     expect(() => savePrefs(broken, DEFAULT_PREFS)).not.toThrow();
   });
   it('extrai só as opções do mundo', () => {
-    expect(worldOptionsFrom({ ...DEFAULT_PREFS, daylight: 'day' })).toEqual({ showNames: true, bubbles: 'important', liveliness: 'normal', dayNight: false, daylight: 'day', theme: 'auto' });
+    expect(worldOptionsFrom({ ...DEFAULT_PREFS, daylight: 'day' })).toEqual({ showNames: true, bubbles: 'important', liveliness: 'normal', dayNight: false, daylight: 'day', theme: 'ipe' });
     expect(worldOptionsFrom({ ...DEFAULT_PREFS, daylight: 'night' })).toMatchObject({ dayNight: true, daylight: 'night' });
   });
   it('ciclo dia/noite: valida o modo e migra o interruptor antigo', () => {
@@ -66,14 +66,20 @@ describe('preferências', () => {
     expect(sanitizePrefs({ dayNight: false, daylight: 'night' }).daylight).toBe('night');
   });
   it('temas: preserva preferências antigas e recupera valores inválidos', () => {
-    expect(sanitizePrefs({ daylight: 'night' })).toMatchObject({ theme: 'auto', daylight: 'night' });
-    expect(sanitizePrefs({ theme: 'invalid' }).theme).toBe('auto');
-    for (const theme of ['christmas', 'halloween', 'none', 'auto'] as const) {
+    expect(sanitizePrefs({ daylight: 'night' })).toMatchObject({ theme: 'ipe', daylight: 'night' });
+    expect(sanitizePrefs({ theme: 'invalid' }).theme).toBe('ipe');
+    for (const theme of ['ipe', 'christmas', 'halloween', 'none', 'auto'] as const) {
       const st = memoryStorage();
       savePrefs(st, { ...DEFAULT_PREFS, theme });
       expect(loadPrefs(st).theme).toBe(theme);
       expect(worldOptionsFrom(loadPrefs(st)).theme).toBe(theme);
     }
+  });
+  it('atualiza o cenário automático antigo do Ipê uma vez e permite voltar ao automático', () => {
+    const st = memoryStorage({ [PREFS_KEY]: JSON.stringify({ ...DEFAULT_PREFS, theme: 'auto' }) });
+    expect(loadPrefs(st).theme).toBe('ipe');
+    savePrefs(st, { ...DEFAULT_PREFS, theme: 'auto' });
+    expect(loadPrefs(st).theme).toBe('auto');
   });
   it('sons: desligados por padrão; volume e categorias validados', () => {
     expect(DEFAULT_PREFS.sound).toBe(false);

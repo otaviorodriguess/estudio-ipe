@@ -18,6 +18,7 @@ type LanguageChoice = 'auto' | Locale;
 const THEME_SCHEDULE_LABELS = [tr('Amanhecer'), tr('Dia'), tr('Fim de tarde'), tr('Noite')] as const;
 const SCENE_CHOICES: [SeasonalTheme, string][] = [
   ['none', tr('Original')],
+  ['ipe', 'Estúdio Ipê'],
   ['garden', tr('Jardim')],
   ['sunset', tr('Pôr do sol')],
   ['aurora', tr('Aurora')],
@@ -169,6 +170,7 @@ export class SettingsPopover implements UiComponent {
         ['forest', tr('Mata')],
         ['ember', tr('Âmbar')],
         ['high-contrast', tr('Alto contraste')],
+        ['ipe', 'Ipê'],
       ],
       (v) => ctx.updatePrefs({ uiPalette: v }),
     );
@@ -187,6 +189,7 @@ export class SettingsPopover implements UiComponent {
     this.theme = segmented<UiPrefs['theme']>(
       tr('Cenário do escritório'),
       [
+        ['ipe', 'Estúdio Ipê'],
         ['auto', tr('Automático')],
         ['none', tr('Original')],
         ['christmas', tr('Natal')],
@@ -353,6 +356,7 @@ export class SettingsPopover implements UiComponent {
       setAttr(r.btn, 'aria-checked', String(on));
       r.btn.disabled = key === 'demo' && this.demoBusy;
     }
+    this.bubbles.row.hidden = this.liveliness.row.hidden = !this.ctx.isTimelapseOpen();
     this.bubbles.set(p.bubbles);
     this.liveliness.set(p.liveliness);
     this.daylight.set(p.daylight);

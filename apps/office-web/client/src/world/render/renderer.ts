@@ -2,6 +2,7 @@
 // ordenadas por profundidade -> luz/escuridão -> ícones. A passada em espaço de tela (texto
 // nítido) fica em overlay.ts.
 import { TILE, type ArtModule, type CharacterFrameRequest, type IconName, type MapThemeId, type ScreenMode, type Sprite } from '../../art/api';
+import { IPE, type IpeFloorSign } from '../../art/ipe-palette';
 import type { SeasonalTheme, WorldOptions } from '../api';
 import type { WorldAssets } from '../assets';
 import type { Camera } from '../camera';
@@ -103,6 +104,7 @@ export class Renderer {
   private dt = 0;
   private iconCount = 0;
   private elevatorVis: WallVis[] = [];
+  floorSign?: IpeFloorSign;
   private occupiedSlots = new Set<number>();
   /** Hora forçada (?hora=21:30 na URL ou depuração) ou null para a hora local. */
   hourOverride: number | null = parseHourParam(typeof location === 'undefined' ? '' : location.search);
@@ -204,6 +206,13 @@ export class Renderer {
       }
     }
     this.desaturate(ctx);
+    if (this.theme === 'ipe') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = '#74849a';
+      ctx.fillRect(this.baseX, this.baseY, c.width, c.height);
+      ctx.restore();
+    }
     // fundo além da área desenhada: a própria grama (amostra espelhada 2x2, sem emendas), já no
     // tom da borda da vinheta
     const s = 4 * TILE;
@@ -320,6 +329,52 @@ export class Renderer {
   }
 
   // =================================================================== frame
+
+  /** Terraço enquadrado com os mesmos controles da planta. */
+  rooftop(): void {
+    const { camera, ctx } = this;
+    const w = this.sim.building.cols * COL_W * TILE;
+    const h = BUILDING_H * TILE;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = this.theme === 'ipe' ? IPE.sky : '#303e31';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    const { scale, ox, oy } = camera.transform();
+    ctx.setTransform(scale, 0, 0, scale, ox, oy);
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.fillStyle = '#232f26';
+    ctx.fillRect(7, 9, w, h);
+    ctx.fillStyle = this.theme === 'ipe' ? IPE.structure : '#4c5944';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = this.theme === 'ipe' ? IPE.timberFloor : '#d4bb90';
+    ctx.fillRect(6, 6, w - 12, h - 12);
+    ctx.strokeStyle = '#ae996f';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = TILE; x < w - 6; x += TILE) {
+      ctx.moveTo(x + 0.5, 6);
+      ctx.lineTo(x + 0.5, h - 6);
+    }
+    for (let y = TILE; y < h - 6; y += TILE) {
+      ctx.moveTo(6, y + 0.5);
+      ctx.lineTo(w - 6, y + 0.5);
+    }
+    ctx.stroke();
+    for (const x of [TILE, w - 5 * TILE]) {
+      for (const y of [2 * TILE, h - 6 * TILE]) {
+        ctx.fillStyle = '#83614a';
+        ctx.fillRect(x, y, 4 * TILE, 4 * TILE);
+        ctx.fillStyle = '#586343';
+        ctx.fillRect(x + 4, y + 4, 4 * TILE - 8, 4 * TILE - 8);
+        const flower = propSprite({ kind: 'ipe', x: 0, y: 0, seed: x + y });
+        ctx.drawImage(flower.canvas, x + 2 * TILE - flower.ax, y + 3 * TILE - flower.ay);
+      }
+    }
+    const bench = propSprite({ kind: 'bench', x: 0, y: 0, seed: 0 });
+    for (const x of [w * 0.35, w * 0.65]) {
+      ctx.drawImage(bench.canvas, Math.round(x - bench.ax), Math.round(h * 0.56 - bench.ay));
+    }
+  }
 
   frame(now: number, dt: number, opts: WorldOptions, sel: { agent: string | null; room: string | null; hover: string | null }): void {
     const { ctx, camera } = this;
@@ -598,6 +653,24 @@ export class Renderer {
         const o = wallItemOrigin(w, s.base);
         ctx.drawImage(s.base.canvas, o.x, o.y + rise);
         decorateElevator(ctx, this.theme, w.cx, w.baseY + rise);
+        if (idx === 0 && this.floorSign) {
+          const { number, name, color } = this.floorSign;
+          const x = Math.round(w.cx) - 16;
+          const y = Math.round(w.baseY + rise) + 4;
+          ctx.save();
+          ctx.font = 'bold 8px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const width = Math.ceil(ctx.measureText(name).width) + 19;
+          ctx.fillStyle = IPE.structure;
+          ctx.fillRect(x, y, width, 12);
+          ctx.fillStyle = color;
+          ctx.fillRect(x + 1, y + 1, 11, 10);
+          ctx.fillText(name, x + 15, y + 6);
+          ctx.fillStyle = IPE.structure;
+          ctx.fillText(number, x + 4, y + 6);
+          ctx.restore();
+        }
         return;
       }
       case 'light_switch': {
@@ -676,6 +749,24 @@ export class Renderer {
   /** Placa com o nome (o texto nítido é escrito pelo overlay em espaço de tela). */
   private drawSign(vis: AreaVis, w: WallVis, slide: number): void {
     const { ctx } = this;
+    if (vis.id === 'core:recepcao' && this.theme === 'ipe') {
+      const x = Math.round(w.cx - 42);
+      const y = Math.round(w.baseY - 27) + slide;
+      ctx.save();
+      ctx.fillStyle = IPE.structure;
+      ctx.fillRect(x, y, 84, 20);
+      ctx.fillStyle = '#d5a34f';
+      ctx.fillRect(x + 2, y + 2, 80, 1);
+      ctx.fillRect(x + 2, y + 17, 80, 1);
+      ctx.fillStyle = '#f4d370';
+      ctx.fillRect(x + 6, y + 9, 7, 2);
+      ctx.fillRect(x + 9, y + 6, 2, 8);
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 12px Georgia, serif';
+      ctx.fillText('Estúdio Ipê', x + 18, y + 11, 62);
+      ctx.restore();
+      return;
+    }
     if (!vis.room && this.assets?.signage && vis.id === 'core:recepcao') {
       const a = this.assets.signage;
       const maxW = 5 * TILE;
@@ -700,6 +791,7 @@ export class Renderer {
   /** Retângulo (px de mundo) da área de texto da placa de uma área, se houver. */
   signRect(vis: AreaVis): { x: number; y: number; w: number; h: number } | null {
     if (!vis.sign) return null;
+    if (vis.id === 'core:recepcao' && this.theme === 'ipe') return null;
     if (!vis.room && this.assets?.signage && vis.id === 'core:recepcao') return null;
     const s = wallSprites(this.art, 'sign', vis.sign.variant, 0, vis.sign.seed);
     if (!s) return null;

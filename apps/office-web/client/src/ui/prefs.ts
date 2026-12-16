@@ -6,8 +6,10 @@ import type { DaylightMode, ThemeSchedule, ThemeTimeSlot, WorldOptions } from '.
 import { DEFAULT_THEME_SCHEDULE, DEFAULT_WORLD_OPTIONS } from '../world/api';
 
 export const PREFS_KEY = 'habblaud:prefs';
+const IPE_MATERIALS_KEY = 'habblaud:ipe-materials-v1';
 
-export type UiPalette = 'midnight' | 'forest' | 'ember' | 'high-contrast';
+const UI_PALETTES = ['midnight', 'forest', 'ember', 'high-contrast', 'ipe'] as const;
+export type UiPalette = (typeof UI_PALETTES)[number];
 
 export interface UiPrefs {
   showNames: boolean;
@@ -41,9 +43,9 @@ export const DEFAULT_PREFS: UiPrefs = {
   bubbles: DEFAULT_WORLD_OPTIONS.bubbles,
   liveliness: DEFAULT_WORLD_OPTIONS.liveliness,
   daylight: 'auto',
-  uiPalette: 'midnight',
+  uiPalette: 'ipe',
   mapTheme: DEFAULT_WORLD_OPTIONS.mapTheme ?? 'v2',
-  theme: 'auto',
+  theme: 'ipe',
   holidayThemes: true,
   themeSchedule: DEFAULT_THEME_SCHEDULE.map((slot) => ({ ...slot })) as ThemeSchedule,
   sound: false,
@@ -60,7 +62,7 @@ const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T)
   typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
-const SEASONAL_THEMES = ['none', 'christmas', 'halloween', 'garden', 'aurora', 'sunset', 'new-year', 'carnival', 'easter', 'valentine', 'festa-junina', 'independence'] as const;
+const SEASONAL_THEMES = ['none', 'ipe', 'christmas', 'halloween', 'garden', 'aurora', 'sunset', 'new-year', 'carnival', 'easter', 'valentine', 'festa-junina', 'independence'] as const;
 
 export function isValidThemeSchedule(schedule: readonly ThemeTimeSlot[]): schedule is ThemeSchedule {
   if (schedule.length !== DEFAULT_THEME_SCHEDULE.length) return false;
@@ -97,7 +99,7 @@ export function sanitizePrefs(raw: unknown): UiPrefs {
     liveliness: oneOf(o.liveliness, ['calm', 'normal', 'lively'] as const, d.liveliness),
     // preferências antigas: o interruptor "dia e noite" desligado vira "sempre dia"
     daylight: oneOf(o.daylight, ['auto', 'day', 'night'] as const, o.dayNight === false ? 'day' : d.daylight),
-    uiPalette: oneOf(o.uiPalette, ['midnight', 'forest', 'ember', 'high-contrast'] as const, d.uiPalette),
+    uiPalette: oneOf(o.uiPalette, UI_PALETTES, d.uiPalette),
     mapTheme: oneOf(o.mapTheme, ['v1', 'v2'] as const, d.mapTheme),
     theme: oneOf(o.theme, ['auto', ...SEASONAL_THEMES] as const, d.theme),
     holidayThemes: bool(o.holidayThemes, d.holidayThemes),
@@ -115,7 +117,13 @@ export function loadPrefs(storage: StorageLike | null): UiPrefs {
   if (!storage) return { ...DEFAULT_PREFS };
   try {
     const raw = storage.getItem(PREFS_KEY);
-    return sanitizePrefs(raw ? JSON.parse(raw) : null);
+    const prefs = sanitizePrefs(raw ? JSON.parse(raw) : null);
+    if (raw && storage.getItem(IPE_MATERIALS_KEY) !== 'applied' && prefs.uiPalette === 'ipe') {
+      // O cenário automático era o padrão antes de a fachada e a planta compartilharem materiais.
+      if (prefs.theme === 'auto') prefs.theme = 'ipe';
+      savePrefs(storage, prefs);
+    }
+    return prefs;
   } catch {
     return { ...DEFAULT_PREFS };
   }
@@ -125,6 +133,7 @@ export function savePrefs(storage: StorageLike | null, prefs: UiPrefs): void {
   if (!storage) return;
   try {
     storage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    storage.setItem(IPE_MATERIALS_KEY, 'applied');
   } catch {
     // Armazenamento cheio ou bloqueado (aba anônima): as preferências valem só nesta sessão.
   }

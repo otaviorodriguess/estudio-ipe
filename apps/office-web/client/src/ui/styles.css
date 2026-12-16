@@ -101,6 +101,95 @@
   --ui-accent-border: rgba(200, 235, 255, 0.72);
 }
 
+.ui-root[data-ui-palette='ipe'] {
+  --ui-bg: rgba(24, 34, 27, 0.96);
+  --ui-bg-solid: #202f25;
+  --ui-bg-soft: rgba(229, 240, 202, 0.06);
+  --ui-bg-hover: rgba(229, 240, 202, 0.12);
+  --ui-line: rgba(202, 219, 173, 0.22);
+  --ui-line-strong: rgba(202, 219, 173, 0.4);
+  --ui-text: #fbf3dc;
+  --ui-muted: #c6d4bf;
+  --ui-faint: #b3c5ac;
+  --ui-accent: #f4d370;
+  --ui-accent-soft: rgba(244, 211, 112, 0.14);
+  --ui-accent-border: rgba(244, 211, 112, 0.46);
+  --radius: 12px;
+}
+
+[data-ui-palette='ipe'] .ui-topbar {
+  border-bottom-color: var(--ui-accent-border);
+}
+
+[data-ui-palette='ipe'] .ui-brand__mark {
+  background: #394632;
+  border: 1px solid var(--ui-accent-border);
+  border-radius: var(--radius-sm);
+}
+
+[data-ui-palette='ipe'] .ui-brand__mark > * {
+  display: none;
+}
+
+[data-ui-palette='ipe'] .ui-brand__mark::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  background: #a85d2d;
+  box-shadow:
+    -4px 0 #f4d370, 4px 0 #f4d370, 0 -4px #f4d370, 0 4px #f4d370,
+    -8px 0 #d49c46, 8px 0 #d49c46, 0 -8px #ffe3a0, 0 8px #d49c46;
+}
+
+[data-ui-palette='ipe'] .ui-brand__title {
+  font-family: Georgia, serif;
+  font-weight: 600;
+  color: var(--ui-accent);
+  letter-spacing: -0.025em;
+}
+
+[data-ui-palette='ipe'] :is(.ui-side__title h2, .ui-feed__title h2) {
+  font-family: Georgia, serif;
+  color: var(--ui-accent);
+}
+
+[data-ui-palette='ipe'] :is(.ui-side__head, .ui-feed__head) {
+  background: var(--ui-bg-solid);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+[data-ui-palette='ipe'] .ui-side__head {
+  gap: 10px;
+  padding: 14px 12px 12px;
+}
+
+[data-ui-palette='ipe'] .ui-side__title h2 {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+}
+
+[data-ui-palette='ipe'] .ui-feed__title h2 {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+
+[data-ui-palette='ipe'] .ui-room {
+  background: var(--ui-bg-soft);
+  border-radius: var(--radius-sm);
+}
+
+[data-ui-palette='ipe'] .ui-agent.is-working {
+  background: var(--ui-accent-soft);
+}
+
+[data-ui-palette='ipe'] .ui-agent.is-working:is(:hover, .is-selected) {
+  background: var(--ui-bg-hover);
+}
+
+[data-ui-palette='ipe'] .ui-feed__item + .ui-feed__item {
+  border-top: 1px solid var(--ui-bg-soft);
+}
+
 .ui-root *,
 .ui-root *::before,
 .ui-root *::after {
@@ -3456,6 +3545,7 @@
 .ui-set--palette .ui-seg__opt:nth-child(2) { --ui-palette-swatch: #8fe2c0; }
 .ui-set--palette .ui-seg__opt:nth-child(3) { --ui-palette-swatch: #ffd08a; }
 .ui-set--palette .ui-seg__opt:nth-child(4) { --ui-palette-swatch: #ffffff; }
+.ui-set--palette .ui-seg__opt:nth-child(5) { --ui-palette-swatch: #f4d370; }
 
 .ui-set--scene-theme .ui-seg {
   grid-auto-flow: row;

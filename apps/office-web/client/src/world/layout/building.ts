@@ -1,5 +1,6 @@
 // Montagem do prédio: núcleo + corredor + salas de projeto -> grade de caminhabilidade e spots.
 import { FURNITURE, type MapThemeId } from '../../art/api';
+import { IPE } from '../../art/ipe-palette';
 import { BUILDING_H, COL_W } from '../constants';
 import { BLOCKED, FREE, SEAT, WalkGrid } from '../path/grid';
 import { furnitureBlocks, furnitureIsSeat } from './builder';
@@ -21,7 +22,7 @@ export interface BuildingLayout {
 const coreCache = new Map<MapThemeId, AreaLayout[]>();
 
 const CORE_SKINS: Partial<Record<AreaKind, { wall: string; trim: string; floor: string }>> = {
-  reception: { wall: '#dce8e3', trim: '#49756b', floor: '#8da79c' },
+  reception: { wall: '#dce8e3', trim: IPE.receptionTrim, floor: '#8da79c' },
   restroom: { wall: '#dce9e8', trim: '#4f8282', floor: '#a4c1bd' },
   cafe: { wall: '#eae2d2', trim: '#907457', floor: '#c2a77e' },
   lounge: { wall: '#dce7de', trim: '#557565', floor: '#718778' },

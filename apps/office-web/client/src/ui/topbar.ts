@@ -46,8 +46,7 @@ export class TopBar implements UiComponent {
   readonly panelGroup: HTMLElement;
 
   constructor(private ctx: UiContext) {
-    // Marca: usa o logo do projeto se existir; senão, o prédio em pixels.
-    const mark = h('span', { class: 'ui-brand__mark' });
+    const mark = h('span', { class: 'ui-brand__mark', attrs: { 'aria-hidden': 'true' } });
     const logo = h('img', { attrs: { src: '/assets/brand/logo-mark.png', srcset: '/assets/brand/logo-mark@4x.png 4x', alt: '', width: 32, height: 32, draggable: 'false' } });
     logo.addEventListener('error', () => {
       mark.innerHTML = FALLBACK_MARK;
@@ -133,8 +132,7 @@ export class TopBar implements UiComponent {
             h(
               'div',
               { class: 'ui-brand__title-row' },
-              h('span', { class: 'ui-brand__title', text: 'AIOffice' }),
-              h('span', { class: 'ui-brand__beta', text: 'Beta' }),
+              h('span', { class: 'ui-brand__title', text: 'Estúdio Ipê' }),
             ),
             h(
               'div',

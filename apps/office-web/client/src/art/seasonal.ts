@@ -2,7 +2,7 @@
 import { PixelBuf } from './core/pixbuf';
 import type { BufSprite } from './core/sprite';
 
-export type SeasonalProp = 'tree' | 'gift' | 'pumpkin' | 'ghost' | 'wreath' | 'bat' | 'flower' | 'crystal' | 'sun';
+export type SeasonalProp = 'tree' | 'gift' | 'pumpkin' | 'ghost' | 'wreath' | 'bat' | 'flower' | 'ipe-bouquet' | 'crystal' | 'sun';
 
 export function renderSeasonalProp(kind: SeasonalProp): BufSprite {
   const b = new PixelBuf(40, 64);
@@ -83,6 +83,19 @@ export function renderSeasonalProp(kind: SeasonalProp): BufSprite {
     rect(25, 53, 3, 3, '#47344f');
     b.set(19, 52, '#f5b95f');
     b.set(21, 52, '#f5b95f');
+  } else if (kind === 'ipe-bouquet') {
+    b.shadow(20, 59, 10, 2, '#293729', 0.24);
+    rect(13, 49, 14, 10, '#aa6745');
+    rect(12, 47, 16, 3, '#d89963');
+    rect(15, 51, 2, 6, '#c48052');
+    for (const [x, y] of [[10, 37], [20, 31], [29, 39]]) {
+      b.vline(x, y + 2, 47, '#47613b');
+      b.hline(x - 1, x + 2, y + 7, '#759259');
+      rect(x - 2, y - 2, 5, 5, '#dc9c35');
+      rect(x - 1, y - 3, 3, 7, '#f0bd54');
+      rect(x - 3, y - 1, 7, 3, '#f0bd54');
+      b.set(x, y, '#ffe0a0');
+    }
   } else if (kind === 'flower') {
     b.shadow(20, 59, 13, 2, '#252c39', 0.2);
     rect(12, 51, 16, 8, '#a86d4b');
