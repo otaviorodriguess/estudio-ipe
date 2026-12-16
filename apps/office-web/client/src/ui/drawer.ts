@@ -241,6 +241,7 @@ class AgentView {
   /** Mandar mensagem ao agente principal pelo Habblaud (plugin habblaud-mensagens). */
   private composer: MessageComposer;
   private msgSec: ReturnType<typeof section>;
+  private draftTask: HTMLButtonElement;
   private tasksSec: ReturnType<typeof section>;
   private tasksBar: HTMLElement;
   private tasks: KeyedList<TaskItem>;
@@ -351,6 +352,12 @@ class AgentView {
     const nowSec = section(tr('Agora'), h('div', { class: 'ui-now' }, this.actIcon, h('div', { class: 'ui-now__body' }, this.actText, this.actTime)), this.actDetails);
     this.composer = new MessageComposer(ctx, 'drawer');
     this.msgSec = section(tr('Mandar mensagem'), this.composer.el);
+    this.draftTask = h('button', { type: 'button', class: 'ip-button ip-primary ip-draft', text: '+ Nova tarefa',
+      on: { click: () => {
+        const agent = ctx.agent(this.id);
+        if (agent) ctx.draftTask?.(agent);
+      } },
+    });
     this.social = new SocialSection(ctx);
     this.perm = new PermissionCard(ctx);
 
@@ -404,6 +411,7 @@ class AgentView {
       this.gone,
       statusRow,
       this.termBtn,
+      this.draftTask,
       this.alert,
       this.perm.el,
       this.shellBox,
@@ -597,6 +605,7 @@ class AgentView {
 
     // Mandar mensagem: só para principais presentes (com o recurso ligado e a página local; sem o plugin, a dica).
     setHidden(this.msgSec.el, this.composer.render(live, this.id) === 'off');
+    setHidden(this.draftTask, !this.ctx.draftTask || this.ctx.store.replaying || live?.kind !== 'main' || live.status === 'done' || live.status === 'offline');
 
     // Vida social (personalidade, carteira, rodas): só de quem está no escritório.
     if (live) this.social.render(a.id, now);

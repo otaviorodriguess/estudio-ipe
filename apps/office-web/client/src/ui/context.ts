@@ -71,6 +71,8 @@ export interface UiContext {
   renameRoom?(roomId: string, at: { x: number; y: number }): void;
   /** Abre as configurações na seção "Sobre" (versão em uso e versão nova). */
   openAbout(): void;
+  /** Abre a preparação de uma tarefa para a sessão selecionada. */
+  draftTask?(agent: AgentInfo): void;
   /** Abre/fecha o timelapse do dia (ui/timelapse.ts). */
   toggleTimelapse(): void;
   isTimelapseOpen(): boolean;

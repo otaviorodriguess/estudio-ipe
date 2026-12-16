@@ -153,6 +153,14 @@ export class MessageComposer {
     return mode.kind;
   }
 
+  /** Sugestões só preenchem a caixa vazia. O usuário revisa e envia. */
+  suggest(text: string): void {
+    if (this.mode.kind !== 'ready' || this.box.value || !canSend(text)) return;
+    this.box.value = text;
+    this.box.dispatchEvent(new Event('input'));
+    this.box.focus();
+  }
+
   // ---------------------------------------------------------------- internos
 
   private onKey(e: KeyboardEvent): void {
